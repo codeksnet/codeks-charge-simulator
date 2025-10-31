@@ -1,5 +1,3 @@
-#!/usr/bin/env node
-
 /**
  * OCPP Simulator CLI
  * Command-line interface for the OCPP 1.6 Charge Point Simulator

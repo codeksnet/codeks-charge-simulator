@@ -9,10 +9,22 @@ import chalk from 'chalk';
 import { runSimulator } from './run.js';
 import { runScenario } from './scenario.js';
 
+interface InteractiveAnswers {
+  mode: 'run' | 'scenario';
+  url: string;
+  id: string;
+  vendor: string;
+  model: string;
+  connectors: number;
+  scenario?: string;
+  debug: boolean;
+  pretty: boolean;
+}
+
 export async function interactiveMode(): Promise<void> {
   console.log(chalk.blue.bold('\n🔌 OCPP Charge Point Simulator\n'));
 
-  const answers = await inquirer.prompt([
+  const answers = await inquirer.prompt<InteractiveAnswers>([
     {
       type: 'list',
       name: 'mode',
@@ -69,7 +81,7 @@ export async function interactiveMode(): Promise<void> {
         { name: 'Basic charging (1 minute)', value: 'basic' },
         { name: 'Quick test (5 seconds)', value: 'quick' },
       ],
-      when: (answers: { mode: string }) => answers.mode === 'scenario',
+      when: (answers: InteractiveAnswers) => answers.mode === 'scenario',
     },
     {
       type: 'confirm',
@@ -88,19 +100,19 @@ export async function interactiveMode(): Promise<void> {
   console.log(); // Empty line
 
   const options = {
-    url: answers.url as string,
-    id: answers.id as string,
-    vendor: answers.vendor as string,
-    model: answers.model as string,
-    connectors: (answers.connectors as number).toString(),
-    debug: answers.debug as boolean,
-    pretty: answers.pretty as boolean,
+    url: answers.url,
+    id: answers.id,
+    vendor: answers.vendor,
+    model: answers.model,
+    connectors: answers.connectors.toString(),
+    debug: answers.debug,
+    pretty: answers.pretty,
   };
 
   if (answers.mode === 'scenario') {
     await runScenario({
       ...options,
-      scenario: answers.scenario as string,
+      scenario: answers.scenario ?? 'basic',
     });
   } else {
     await runSimulator(options);

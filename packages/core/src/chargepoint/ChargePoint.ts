@@ -28,6 +28,7 @@ import {
   type MeterValuesRequest,
   type MeterValuesResponse,
   RegistrationStatus,
+  Measurand,
   ChargePointStatus,
 } from '../protocol/types.js';
 
@@ -37,7 +38,7 @@ export class ChargePoint extends EventEmitter {
   private configuration: Configuration;
   private connectors: Map<number, Connector>;
   private heartbeatInterval: NodeJS.Timeout | null = null;
-  private isRegistered = false;
+  private _isRegistered = false;
 
   constructor(
     config: ChargePointConfig,
@@ -76,6 +77,13 @@ export class ChargePoint extends EventEmitter {
   }
 
   /**
+   * Check if the charge point is registered with the server
+   */
+  get isRegistered(): boolean {
+    return this._isRegistered;
+  }
+
+  /**
    * Send BootNotification
    */
   async boot(): Promise<BootNotificationResponse> {
@@ -97,7 +105,7 @@ export class ChargePoint extends EventEmitter {
     >('BootNotification', request);
 
     if (response.status === RegistrationStatus.Accepted) {
-      this.isRegistered = true;
+      this._isRegistered = true;
       this.startHeartbeat(response.interval);
 
       // Send initial status for all connectors
@@ -231,7 +239,7 @@ export class ChargePoint extends EventEmitter {
           sampledValue: [
             {
               value: connector.getCurrentMeterValue().toString(),
-              measurand: 'Energy.Active.Import.Register',
+              measurand: Measurand.EnergyActiveImportRegister,
               unit: 'Wh',
             },
           ],
@@ -279,7 +287,7 @@ export class ChargePoint extends EventEmitter {
     });
 
     this.client.on('disconnected', () => {
-      this.isRegistered = false;
+      this._isRegistered = false;
       this.stopHeartbeat();
       this.emit('disconnected');
     });

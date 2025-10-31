@@ -33,7 +33,7 @@ export class OcppClient extends EventEmitter {
   private readonly requestTimeout = 30000; // 30 seconds
 
   constructor(
-    private options: ConnectionOptions,
+    options: ConnectionOptions,
     private logger: Logger
   ) {
     super();
@@ -137,7 +137,7 @@ export class OcppClient extends EventEmitter {
   private async handleMessage(data: string): Promise<void> {
     try {
       const message = JSON.parse(data) as OcppMessage;
-      const [messageTypeId, messageId] = message;
+      const [messageTypeId] = message;
 
       switch (messageTypeId) {
         case MessageType.CALLRESULT:
