@@ -51,10 +51,28 @@ export class WebSocketConnection extends EventEmitter {
       const url = this.buildUrl();
       this.logger.info({ url }, 'Connecting to WebSocket server');
 
-      this.ws = new WebSocket(url, this.options.protocols || ['ocpp1.6']);
+      // Create WebSocket with options to match browser behavior
+      const wsOptions = {
+        // Explicitly disable compression
+        perMessageDeflate: false,
+        // Set headers similar to browser
+        headers: {
+          'User-Agent': 'OCPP-ChargePoint-Simulator/1.0',
+        },
+        // Follow redirects
+        followRedirects: true,
+        // Set max payload size
+        maxPayload: 100 * 1024 * 1024, // 100MB
+      };
+
+      this.ws = new WebSocket(url, this.options.protocols || ['ocpp1.6'], wsOptions);
 
       this.ws.on('open', () => {
-        this.logger.info('WebSocket connection established');
+        this.logger.info({ 
+          protocol: this.ws?.protocol,
+          readyState: this.ws?.readyState,
+          extensions: this.ws?.extensions 
+        }, 'WebSocket connection established');
         this.reconnectAttempts = 0;
         this.startPingInterval();
         this.emit('open');
@@ -99,7 +117,8 @@ export class WebSocketConnection extends EventEmitter {
     }
 
     this.logger.debug({ message }, 'Sending message');
-    this.ws.send(message);
+    // Explicitly send as text (not binary) to match browser behavior
+    this.ws.send(message, { binary: false, compress: false });
   }
 
   /**
