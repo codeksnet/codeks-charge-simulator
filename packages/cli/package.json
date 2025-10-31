@@ -1,0 +1,37 @@
+{
+  "name": "@ocpp-simulator/cli",
+  "version": "0.0.1",
+  "description": "CLI for OCPP 1.6 Charge Point Simulator",
+  "type": "module",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "bin": {
+    "ocpp-simulator": "./dist/cli.js"
+  },
+  "files": [
+    "dist"
+  ],
+  "scripts": {
+    "build": "tsup",
+    "dev": "tsup --watch",
+    "typecheck": "tsc --noEmit",
+    "clean": "rm -rf dist *.tsbuildinfo"
+  },
+  "dependencies": {
+    "@ocpp-simulator/core": "workspace:*",
+    "commander": "^11.1.0",
+    "chalk": "^5.3.0",
+    "ora": "^8.0.1",
+    "inquirer": "^9.2.12"
+  },
+  "keywords": [
+    "ocpp",
+    "ocpp-1.6",
+    "cli",
+    "simulator"
+  ],
+  "publishConfig": {
+    "access": "public"
+  }
+}
+

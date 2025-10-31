@@ -1,0 +1,19 @@
+{
+  "name": "examples",
+  "version": "0.0.1",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "basic": "tsx basic-usage.ts",
+    "charging": "tsx charging-session.ts",
+    "scenario": "tsx custom-scenario.ts",
+    "multi": "tsx multiple-connectors.ts"
+  },
+  "dependencies": {
+    "@ocpp-simulator/core": "workspace:*"
+  },
+  "devDependencies": {
+    "tsx": "^4.7.0"
+  }
+}
+

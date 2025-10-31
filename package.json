@@ -1,0 +1,61 @@
+{
+    "name": "ocpp-chargepoint-simulator",
+    "version": "0.0.1",
+    "description": "Production-ready OCPP 1.6 charge point simulator in TypeScript",
+    "private": true,
+    "type": "module",
+    "engines": {
+        "node": ">=18.0.0",
+        "pnpm": ">=8.0.0"
+    },
+    "scripts": {
+        "build": "pnpm -r build",
+        "dev": "pnpm -r --parallel dev",
+        "test": "vitest",
+        "test:ui": "vitest --ui",
+        "test:coverage": "vitest --coverage",
+        "lint": "eslint . --ext .ts,.tsx",
+        "lint:fix": "eslint . --ext .ts,.tsx --fix",
+        "format": "prettier --write \"**/*.{ts,tsx,json,md}\"",
+        "format:check": "prettier --check \"**/*.{ts,tsx,json,md}\"",
+        "typecheck": "pnpm -r typecheck",
+        "clean": "pnpm -r clean && rm -rf node_modules",
+        "prepare": "husky install",
+        "changeset": "changeset",
+        "version": "changeset version",
+        "release": "pnpm build && changeset publish"
+    },
+    "keywords": [
+        "ocpp",
+        "ocpp-1.6",
+        "charge-point",
+        "simulator",
+        "ev-charging",
+        "typescript"
+    ],
+    "author": "",
+    "license": "MIT",
+    "devDependencies": {
+        "@changesets/cli": "^2.27.1",
+        "@types/node": "^20.10.6",
+        "@typescript-eslint/eslint-plugin": "^6.17.0",
+        "@typescript-eslint/parser": "^6.17.0",
+        "@vitest/coverage-v8": "^1.1.1",
+        "@vitest/ui": "^1.1.1",
+        "eslint": "^8.56.0",
+        "eslint-config-prettier": "^9.1.0",
+        "eslint-plugin-import": "^2.29.1",
+        "husky": "^8.0.3",
+        "lint-staged": "^15.2.0",
+        "prettier": "^3.1.1",
+        "tsup": "^8.0.1",
+        "typescript": "^5.3.3",
+        "vitest": "^1.1.1"
+    },
+    "pnpm": {
+        "overrides": {
+            "typescript": "^5.3.3"
+        }
+    },
+    "packageManager": "pnpm@8.15.1+sha1.8adba2d20330c02d3856e18c4eb3819d1d3ca6aa"
+}

@@ -1,0 +1,44 @@
+{
+  "name": "@ocpp-simulator/core",
+  "version": "0.0.1",
+  "description": "Core OCPP 1.6 client implementation",
+  "type": "module",
+  "main": "./dist/index.js",
+  "module": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    }
+  },
+  "files": [
+    "dist",
+    "schemas"
+  ],
+  "scripts": {
+    "build": "tsup",
+    "dev": "tsup --watch",
+    "typecheck": "tsc --noEmit",
+    "clean": "rm -rf dist *.tsbuildinfo"
+  },
+  "dependencies": {
+    "ws": "^8.16.0",
+    "ajv": "^8.12.0",
+    "ajv-formats": "^2.1.1",
+    "pino": "^8.17.2"
+  },
+  "devDependencies": {
+    "@types/ws": "^8.5.10"
+  },
+  "keywords": [
+    "ocpp",
+    "ocpp-1.6",
+    "websocket",
+    "charge-point"
+  ],
+  "publishConfig": {
+    "access": "public"
+  }
+}
+
