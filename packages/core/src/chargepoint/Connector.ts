@@ -60,10 +60,35 @@ export class Connector extends EventEmitter {
   }
 
   /**
+   * Check if this is the logical connector (Connector 0)
+   */
+  isLogical(): boolean {
+    return this.id === 0;
+  }
+
+  /**
+   * Check if this is a physical connector (1+)
+   */
+  isPhysical(): boolean {
+    return this.id > 0;
+  }
+
+  /**
    * Set connector status
    */
   setStatus(status: ChargePointStatus, errorCode = 'NoError'): void {
+    // Validate status for Connector 0 (logical connector)
+    if (this.isLogical()) {
+      this.validateLogicalConnectorStatus(status);
+    }
+
     const oldStatus = this._status;
+    
+    // Only update and emit if status actually changed
+    if (oldStatus === status && this._errorCode === errorCode) {
+      return;
+    }
+    
     this._status = status;
     this._errorCode = errorCode;
 
@@ -76,13 +101,37 @@ export class Connector extends EventEmitter {
   }
 
   /**
+   * Validate status values for logical connector (Connector 0)
+   * Only Available, Unavailable, Faulted are allowed for Connector 0
+   */
+  private validateLogicalConnectorStatus(status: ChargePointStatus): void {
+    const allowedStatuses: ChargePointStatus[] = [
+      ChargePointStatus.Available,
+      ChargePointStatus.Unavailable,
+      ChargePointStatus.Faulted,
+    ];
+
+    if (!allowedStatuses.includes(status)) {
+      throw new Error(
+        `Invalid status '${status}' for Connector 0 (logical connector). ` +
+        `Only Available, Unavailable, and Faulted are allowed.`
+      );
+    }
+  }
+
+  /**
    * Start a transaction
+   * Only allowed for physical connectors (1+)
    */
   startTransaction(
     transactionId: number,
     idTag: string,
     meterStart: number
   ): void {
+    if (this.isLogical()) {
+      throw new Error('Cannot start transaction on Connector 0 (logical connector)');
+    }
+
     if (this._transaction) {
       throw new Error(`Connector ${this.id} already has an active transaction`);
     }
@@ -107,6 +156,10 @@ export class Connector extends EventEmitter {
    * Stop the current transaction
    */
   stopTransaction(meterStop: number): Transaction {
+    if (this.isLogical()) {
+      throw new Error('Connector 0 cannot have transactions');
+    }
+
     if (!this._transaction) {
       throw new Error(`Connector ${this.id} has no active transaction`);
     }

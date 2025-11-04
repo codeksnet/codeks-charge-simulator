@@ -15,6 +15,7 @@ A production-ready OCPP 1.6-JSON charge point simulator built with TypeScript. P
 - **🔄 Auto-Reconnect** - Robust WebSocket connection with automatic reconnection
 - **📊 Configuration Management** - Full OCPP configuration key support
 - **🎨 CLI & Programmatic API** - Use as a CLI tool or integrate into your application
+- **👁️ Real-Time Event Monitoring** - Live connector status updates and transaction tracking in CLI
 - **🧪 Well-Tested** - Comprehensive test coverage
 - **📦 Monorepo Architecture** - Easy to extend with new packages (web UI, etc.)
 
@@ -84,6 +85,23 @@ ocpp-simulator scenario \
   --scenario basic
 ```
 
+#### Real-Time Monitoring
+
+When running the CLI, you'll see live updates of connector status changes:
+
+```
+🔌 Connector 0 (Charge Point) → Available
+🔌 Connector 1 → Available
+⚡ Connector 1 → Transaction Started (ID: 123, Tag: USER001)
+🔌 Connector 1 → Preparing
+🔌 Connector 1 → Charging
+📊 Connector 1 → Meter Value: 1250 Wh (Transaction: 123)
+🔌 Connector 1 → Finishing
+⏹ Connector 1 → Transaction Stopped (ID: 123, Meter: 2500 Wh)
+```
+
+See the [Connector Events Guide](./CONNECTOR_EVENTS.md) for more details.
+
 ### Programmatic API
 
 ```typescript
@@ -104,6 +122,11 @@ const chargePoint = new ChargePoint(
   },
   logger
 );
+
+// Listen to connector events (optional)
+chargePoint.on('connectorStatusChanged', (event) => {
+  console.log(`Connector ${event.connectorId}: ${event.oldStatus} → ${event.newStatus}`);
+});
 
 // Connect and boot
 await chargePoint.connect();
@@ -129,6 +152,7 @@ chargePoint.disconnect();
 
 - [Core Package Documentation](./packages/core/README.md)
 - [CLI Documentation](./packages/cli/README.md)
+- [Connector Events Guide](./CONNECTOR_EVENTS.md) - Real-time status monitoring
 - [Examples](./examples/)
 
 ## 🛠️ Development

@@ -109,13 +109,14 @@ export class Configuration {
     }
 
     // Apply custom configuration
+    // Note: During initialization, we allow setting readonly values
+    // (e.g., NumberOfConnectors) to match the actual hardware configuration
     if (customConfig) {
       for (const [key, value] of Object.entries(customConfig)) {
         if (this.config.has(key)) {
           const configKey = this.config.get(key)!;
-          if (!configKey.readonly) {
+          // Allow setting readonly values during initialization
             configKey.value = value;
-          }
         } else {
           // Add custom key
           this.config.set(key, {

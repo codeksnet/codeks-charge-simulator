@@ -38,7 +38,7 @@ export async function interactiveMode(): Promise<void> {
       type: 'input',
       name: 'url',
       message: 'OCPP server URL:',
-      default: 'ws://localhost:9000',
+      default: 'ws://116.203.208.156:80/ocpp/',
       validate: (input: string) => {
         if (!input.startsWith('ws://') && !input.startsWith('wss://')) {
           return 'URL must start with ws:// or wss://';

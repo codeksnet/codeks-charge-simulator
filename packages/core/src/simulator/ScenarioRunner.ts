@@ -19,6 +19,28 @@ export class ScenarioRunner {
   ) {}
 
   /**
+   * Get the charge point instance
+   */
+  getChargePoint(): ChargePoint | null {
+    return this.chargePoint;
+  }
+
+  /**
+   * Initialize charge point (create instance without connecting)
+   * Useful for setting up event listeners before running scenario
+   */
+  initialize(): ChargePoint {
+    if (!this.chargePoint) {
+      this.chargePoint = new ChargePoint(
+        this.config,
+        this.connectionOptions,
+        this.logger
+      );
+    }
+    return this.chargePoint;
+  }
+
+  /**
    * Run a scenario
    */
   async run(scenario: Scenario): Promise<void> {

@@ -1,4 +1,4 @@
-/**
+  /**
  * WebSocket Connection Management
  * Handles connection lifecycle, reconnection, and message transport
  */
@@ -47,31 +47,44 @@ export class WebSocketConnection extends EventEmitter {
    * Connect to the WebSocket server
    */
   async connect(): Promise<void> {
-    return new Promise((resolve, reject) => {
+    return new Promise((resolve, _reject) => {
       const url = this.buildUrl();
       this.logger.info({ url }, 'Connecting to WebSocket server');
 
       // Create WebSocket with options to match browser behavior
-      const wsOptions = {
-        // Explicitly disable compression
+      // CRITICAL: Explicitly disable compression to prevent RSV1 bit from being set
+      // Some servers reject frames with RSV1 set if compression wasn't negotiated
+      const wsOptions: WebSocket.ClientOptions = {
+        // Disable compression completely - this prevents the permessage-deflate extension
+        // from being negotiated and ensures RSV1 bit is never set in outgoing frames
         perMessageDeflate: false,
-        // Set headers similar to browser
-        headers: {
-          'User-Agent': 'OCPP-ChargePoint-Simulator/1.0',
-        },
         // Follow redirects
         followRedirects: true,
         // Set max payload size
         maxPayload: 100 * 1024 * 1024, // 100MB
       };
 
-      this.ws = new WebSocket(url, this.options.protocols || ['ocpp1.6'], wsOptions);
+      this.ws = new WebSocket(url, wsOptions);
 
       this.ws.on('open', () => {
+        // Verify that compression is disabled
+        const extensions = this.ws?.extensions || '';
+        const hasCompression = extensions.includes('permessage-deflate');
+        
+        if (hasCompression) {
+          this.logger.warn(
+            { extensions },
+            'WARNING: Compression extension detected despite perMessageDeflate: false'
+          );
+        } else {
+          this.logger.debug('Compression correctly disabled (no permessage-deflate extension)');
+        }
+        
         this.logger.info({ 
           protocol: this.ws?.protocol,
           readyState: this.ws?.readyState,
-          extensions: this.ws?.extensions 
+          extensions: this.ws?.extensions,
+          compressionEnabled: hasCompression
         }, 'WebSocket connection established');
         this.reconnectAttempts = 0;
         this.startPingInterval();
@@ -99,7 +112,7 @@ export class WebSocketConnection extends EventEmitter {
       this.ws.on('error', (error: Error) => {
         this.logger.error({ error }, 'WebSocket error');
         this.emit('error', error);
-        reject(error);
+        // reject(error);
       });
 
       this.ws.on('pong', () => {
@@ -116,9 +129,23 @@ export class WebSocketConnection extends EventEmitter {
       throw new Error('WebSocket is not connected');
     }
 
+    // Verify compression is not enabled - if it is, log a warning
+    const extensions = this.ws.extensions || '';
+    if (extensions.includes('permessage-deflate')) {
+      this.logger.warn(
+        'WARNING: Compression extension detected when sending message. This should not happen.'
+      );
+    }
+
     this.logger.debug({ message }, 'Sending message');
-    // Explicitly send as text (not binary) to match browser behavior
-    this.ws.send(message, { binary: false, compress: false });
+    // Explicitly send as text (not binary) with compression disabled
+    // The compress: false option ensures no compression is applied even if extension was negotiated
+    // However, since perMessageDeflate: false, the extension should not be negotiated
+    this.ws.send(message, { binary: false, compress: false }, (error?: Error) => {
+      if (error) {
+        this.logger.error({ error }, 'Error sending WebSocket message');
+      }
+    });
   }
 
   /**

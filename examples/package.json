@@ -7,13 +7,13 @@
     "basic": "tsx basic-usage.ts",
     "charging": "tsx charging-session.ts",
     "scenario": "tsx custom-scenario.ts",
-    "multi": "tsx multiple-connectors.ts"
+    "multi": "tsx multiple-connectors.ts",
+    "remote": "tsx remote-start-session.ts"
   },
   "dependencies": {
     "@ocpp-simulator/core": "workspace:*"
   },
   "devDependencies": {
-    "tsx": "^4.7.0"
+    "tsx": "^4.20.6"
   }
 }
-

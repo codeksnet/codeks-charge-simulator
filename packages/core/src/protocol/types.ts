@@ -293,6 +293,15 @@ export interface ClearCacheResponse {
   status: 'Accepted' | 'Rejected';
 }
 
+export interface ChangeAvailabilityRequest {
+  connectorId: number;
+  type: 'Inoperative' | 'Operative';
+}
+
+export interface ChangeAvailabilityResponse {
+  status: 'Accepted' | 'Rejected' | 'Scheduled';
+}
+
 // ============================================================================
 // Charging Profile Types
 // ============================================================================

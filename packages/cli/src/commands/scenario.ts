@@ -24,6 +24,87 @@ interface ScenarioOptions {
   pretty: boolean;
 }
 
+/**
+ * Get color for status display
+ */
+function getStatusColor(status: string): 'green' | 'yellow' | 'red' | 'blue' | 'cyan' | 'magenta' | 'gray' {
+  switch (status) {
+    case 'Available':
+      return 'green';
+    case 'Preparing':
+      return 'yellow';
+    case 'Charging':
+      return 'cyan';
+    case 'SuspendedEVSE':
+    case 'SuspendedEV':
+      return 'magenta';
+    case 'Finishing':
+      return 'blue';
+    case 'Reserved':
+      return 'yellow';
+    case 'Unavailable':
+      return 'gray';
+    case 'Faulted':
+      return 'red';
+    default:
+      return 'gray';
+  }
+}
+
+/**
+ * Setup event listeners for charge point
+ */
+function setupChargePointListeners(chargePoint: any): void {
+  // Connector status change events
+  chargePoint.on('connectorStatusChanged', (event: any) => {
+    const connectorLabel = event.connectorId === 0 
+      ? chalk.bold('Connector 0 (Charge Point)') 
+      : chalk.bold(`Connector ${event.connectorId}`);
+    
+    const statusColor = getStatusColor(event.newStatus);
+    const statusLabel = chalk[statusColor](event.newStatus);
+    
+    console.log(
+      chalk.blue('🔌'),
+      connectorLabel,
+      chalk.gray('→'),
+      statusLabel
+    );
+  });
+
+  // Transaction events
+  chargePoint.on('transactionStarted', (event: any) => {
+    console.log(
+      chalk.green('⚡'),
+      chalk.bold(`Connector ${event.connectorId}`),
+      chalk.gray('→'),
+      chalk.green('Transaction Started'),
+      chalk.gray(`(ID: ${event.transactionId}, Tag: ${event.idTag})`)
+    );
+  });
+
+  chargePoint.on('transactionStopped', (event: any) => {
+    console.log(
+      chalk.yellow('⏹'),
+      chalk.bold(`Connector ${event.connectorId}`),
+      chalk.gray('→'),
+      chalk.yellow('Transaction Stopped'),
+      chalk.gray(`(ID: ${event.transactionId}, Meter: ${event.meterStop} Wh)`)
+    );
+  });
+
+  chargePoint.on('meterValueUpdated', (event: any) => {
+    console.log(
+      chalk.cyan('📊'),
+      chalk.bold(`Connector ${event.connectorId}`),
+      chalk.gray('→'),
+      chalk.cyan('Meter Value:'),
+      chalk.white(`${event.meterValue} Wh`),
+      chalk.gray(`(Transaction: ${event.transactionId})`)
+    );
+  });
+}
+
 export async function runScenario(options: ScenarioOptions): Promise<void> {
   const spinner = ora('Initializing scenario...').start();
 
@@ -67,6 +148,10 @@ export async function runScenario(options: ScenarioOptions): Promise<void> {
 
     // Create runner
     const runner = new ScenarioRunner(config, connectionOptions, logger);
+
+    // Initialize charge point and setup event listeners
+    const chargePoint = runner.initialize();
+    setupChargePointListeners(chargePoint);
 
     // Run scenario
     spinner.start('Running scenario...');

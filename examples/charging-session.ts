@@ -7,9 +7,12 @@
  * 3. Start a transaction
  * 4. Simulate charging with meter values
  * 5. Stop the transaction
+ * 
+ * This example also shows how to listen to connector status changes
+ * including PREPARING, CHARGING, FINISHING states and transaction events.
  */
 
-import { ChargePoint, createLogger, ChargePointStatus } from '@ocpp-simulator/core';
+import { ChargePoint, createLogger } from '@ocpp-simulator/core';
 
 async function main() {
   const logger = createLogger({ level: 'info', pretty: true });
@@ -27,6 +30,40 @@ async function main() {
     },
     logger
   );
+
+  // Setup event listeners for connector status changes
+  chargePoint.on('connectorStatusChanged', (event: any) => {
+    logger.info(
+      { 
+        connectorId: event.connectorId,
+        oldStatus: event.oldStatus,
+        newStatus: event.newStatus 
+      },
+      `🔌 Connector ${event.connectorId} status changed: ${event.oldStatus} → ${event.newStatus}`
+    );
+  });
+
+  chargePoint.on('transactionStarted', (event: any) => {
+    logger.info(
+      { 
+        connectorId: event.connectorId,
+        transactionId: event.transactionId,
+        idTag: event.idTag
+      },
+      `⚡ Transaction started on Connector ${event.connectorId}`
+    );
+  });
+
+  chargePoint.on('transactionStopped', (event: any) => {
+    logger.info(
+      { 
+        connectorId: event.connectorId,
+        transactionId: event.transactionId,
+        meterStop: event.meterStop
+      },
+      `⏹ Transaction stopped on Connector ${event.connectorId}`
+    );
+  });
 
   try {
     // Step 1: Connect and boot
