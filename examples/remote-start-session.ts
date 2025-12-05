@@ -42,7 +42,8 @@ async function main() {
       firmwareVersion: '2.1.0',
     },
     {
-      url: 'ws://localhost:3001/ocpp/',
+      // url: 'ws://localhost:3001/ocpp/',
+      url: 'wss://api.rapid-charge.com/ocpp/',
       chargePointId: 'CP001',
     },
     logger

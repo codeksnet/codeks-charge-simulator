@@ -57,7 +57,7 @@ export class WebSocketConnection extends EventEmitter {
       const wsOptions: WebSocket.ClientOptions = {
         // Disable compression completely - this prevents the permessage-deflate extension
         // from being negotiated and ensures RSV1 bit is never set in outgoing frames
-        perMessageDeflate: false,
+        perMessageDeflate: true,
         // Follow redirects
         followRedirects: true,
         // Set max payload size
