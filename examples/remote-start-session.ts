@@ -1,29 +1,30 @@
 /**
- * Remote Start/Stop Session Example - 120kW DC Fast Charger
- * 
- * This example simulates a physical 120kW DC fast charging station with:
- * 1. Connect and boot the charge point
- * 2. Simulate a vehicle being connected (plugged in) - sends Preparing status
- * 3. Wait for server to send RemoteStartTransaction command
- * 4. Simulate charging with meter values (sent periodically)
- * 5. Track and report State of Charge (SOC) starting from 20%
- * 6. Wait for server to send RemoteStopTransaction command
- * 7. Complete the session and disconnect
- * 
+ * Remote Start/Stop Session Example - 120kW DC Fast Charger (Dual Connector)
+ *
+ * This example simulates a physical 120kW DC fast charging station with 2 connectors:
+ * 1. Connect and boot the charge point (once for both connectors)
+ * 2. Simulate TWO vehicles being connected (plugged in) - sends Preparing status for both
+ * 3. Wait for server to send RemoteStartTransaction command for each connector
+ * 4. Simulate charging with meter values (sent periodically per connector)
+ * 5. Track and report State of Charge (SOC) starting from 20% per vehicle
+ * 6. Wait for server to send RemoteStopTransaction command for each connector
+ * 7. Complete all sessions and disconnect
+ *
  * Technical Specifications:
- * - Rated Power: 120kW DC
+ * - Rated Power: 120kW DC (per connector)
  * - Output Voltage: 150-1000V DC (adjustable, typical 400V)
  * - Max Output Current: 200A DC
  * - Supply Input: 3-phase AC, 400Vac
  * - Charging Protocol: OCPP 1.6J
  * - SOC Management: Dynamic via OCPP/BMS
- * 
- * This mimics a real-world scenario where:
- * - A driver plugs in their vehicle (20% SOC)
- * - The central system authorizes and starts the charging remotely
- * - The charging station displays charging progress with SOC
- * - Charging power tapers as SOC approaches 80-90%
- * - The central system stops the charging when complete or requested
+ * - Number of Connectors: 2
+ *
+ * This mimics a real-world dual-port charger scenario where:
+ * - Two drivers plug in their vehicles simultaneously (both at 20% SOC)
+ * - The central system authorizes and starts charging remotely for each connector
+ * - Each connector displays charging progress with SOC independently
+ * - Charging power tapers as SOC approaches 80-90% per vehicle
+ * - The central system stops the charging when complete or requested for each
  */
 
 import { ChargePoint, createLogger, ChargePointStatus, Measurand } from '@ocpp-simulator/core';
@@ -37,7 +38,7 @@ async function main() {
       chargePointId: 'CP001',
       chargePointVendor: 'SmartCharge',
       chargePointModel: 'DC-FastCharger-120kW',
-      numberOfConnectors: 1,
+      numberOfConnectors: 2,
       chargePointSerialNumber: 'DC120-2024-001',
       firmwareVersion: '2.1.0',
     },
@@ -61,25 +62,49 @@ async function main() {
     powerFactor: 0.98,
   };
 
-  // Track remote operations and charging state
-  let remoteTransactionStarted = false;
-  let remoteTransactionStopped = false;
-  let chargingInterval: NodeJS.Timeout | null = null;
-  const connectorId = 1;
-  
-  // Battery and SOC tracking
-  let currentSoC = 20;           // Starting State of Charge at 20%
+  // Per-connector state tracking
+  interface ConnectorState {
+    remoteTransactionStarted: boolean;
+    remoteTransactionStopped: boolean;
+    chargingInterval: NodeJS.Timeout | null;
+    currentSoC: number;
+    currentVoltage: number;
+    currentCurrent: number;
+  }
+
+  const connectorStates = new Map<number, ConnectorState>();
   const batteryCapacity = 60000; // 60 kWh battery (typical for EV)
-  let currentVoltage = CHARGER_SPECS.typicalVoltage;  // Start at typical voltage
-  let currentCurrent = 0;        // Current amperage
+
+  // Initialize state for both connectors
+  for (let i = 1; i <= 2; i++) {
+    connectorStates.set(i, {
+      remoteTransactionStarted: false,
+      remoteTransactionStopped: false,
+      chargingInterval: null,
+      currentSoC: 20,  // Starting State of Charge at 20%
+      currentVoltage: CHARGER_SPECS.typicalVoltage,
+      currentCurrent: 0,
+    });
+  }
+
+  // Helper to get connector state
+  const getConnectorState = (connectorId: number): ConnectorState => {
+    const state = connectorStates.get(connectorId);
+    if (!state) throw new Error(`No state for connector ${connectorId}`);
+    return state;
+  };
 
   // Setup event listeners
   chargePoint.on('connectorStatusChanged', (event: any) => {
+    // Skip connector 0 (logical connector)
+    if (event.connectorId === 0) return;
+
+    const state = getConnectorState(event.connectorId);
     logger.info(
-      { 
+      {
         connectorId: event.connectorId,
         oldStatus: event.oldStatus,
-        newStatus: event.newStatus 
+        newStatus: event.newStatus
       },
       `🔌 Connector ${event.connectorId}: ${event.oldStatus} → ${event.newStatus}`
     );
@@ -87,20 +112,20 @@ async function main() {
     // Display simulation: Show status on physical display
     if (event.newStatus === 'Preparing') {
       console.log('\n╔═══════════════════════════════════════════╗');
-      console.log('║   🚗 VEHICLE CONNECTED                    ║');
+      console.log(`║   🚗 VEHICLE CONNECTED - CONNECTOR ${event.connectorId}`.padEnd(44) + '║');
       console.log('║   DC Fast Charger - 120kW                 ║');
-      console.log(`║   Battery SOC: ${currentSoC}%`.padEnd(44) + '║');
+      console.log(`║   Battery SOC: ${state.currentSoC}%`.padEnd(44) + '║');
       console.log('║   Waiting for authorization...            ║');
       console.log('╚═══════════════════════════════════════════╝\n');
     } else if (event.newStatus === 'Charging') {
       console.log('\n╔═══════════════════════════════════════════╗');
-      console.log('║   ⚡ DC FAST CHARGING IN PROGRESS         ║');
+      console.log(`║   ⚡ CHARGING - CONNECTOR ${event.connectorId}`.padEnd(44) + '║');
       console.log('║   120kW DC Fast Charger                   ║');
       console.log('╚═══════════════════════════════════════════╝\n');
     } else if (event.newStatus === 'Finishing') {
       console.log('\n╔═══════════════════════════════════════════╗');
-      console.log('║   ✓ CHARGING COMPLETE                     ║');
-      console.log(`║   Final SOC: ${currentSoC}%`.padEnd(44) + '║');
+      console.log(`║   ✓ CHARGING COMPLETE - CONNECTOR ${event.connectorId}`.padEnd(44) + '║');
+      console.log(`║   Final SOC: ${state.currentSoC}%`.padEnd(44) + '║');
       console.log('║   Please remove connector                 ║');
       console.log('╚═══════════════════════════════════════════╝\n');
     }
@@ -181,42 +206,43 @@ async function main() {
   };
 
   chargePoint.on('transactionStarted', (event: any) => {
+    const state = getConnectorState(event.connectorId);
     logger.info(
-      { 
+      {
         connectorId: event.connectorId,
         transactionId: event.transactionId,
         idTag: event.idTag,
-        initialSoC: currentSoC
+        initialSoC: state.currentSoC
       },
-      `⚡ Transaction ${event.transactionId} started remotely (SOC: ${currentSoC}%)`
+      `⚡ Transaction ${event.transactionId} started on connector ${event.connectorId} (SOC: ${state.currentSoC}%)`
     );
-    remoteTransactionStarted = true;
+    state.remoteTransactionStarted = true;
 
     // Start simulating DC fast charging with meter values
     const connector = chargePoint.getConnector(event.connectorId);
     const intervalSeconds = 10; // Send meter values every 10 seconds
 
-    chargingInterval = setInterval(async () => {
+    state.chargingInterval = setInterval(async () => {
       if (connector.hasTransaction) {
         // Calculate power based on current SOC (includes tapering)
-        const powerWatts = calculateChargingPower(currentSoC);
-        
+        const powerWatts = calculateChargingPower(state.currentSoC);
+
         // Calculate voltage and current based on power
         // P = V * I, so I = P / V
-        currentVoltage = CHARGER_SPECS.typicalVoltage; // In real scenario, this would vary
-        currentCurrent = Math.min(powerWatts / currentVoltage, CHARGER_SPECS.maxCurrent);
-        
+        state.currentVoltage = CHARGER_SPECS.typicalVoltage; // In real scenario, this would vary
+        state.currentCurrent = Math.min(powerWatts / state.currentVoltage, CHARGER_SPECS.maxCurrent);
+
         // Calculate energy consumed in this interval (Wh)
         const energyWh = (powerWatts * intervalSeconds) / 3600;
         const currentMeterValue = connector.getCurrentMeterValue() + energyWh;
-        
+
         connector.updateMeterValue(currentMeterValue);
-        
+
         // Update SOC based on energy delivered
         // SOC increase = (energy delivered / battery capacity) * 100
         const socIncrease = (energyWh / batteryCapacity) * 100;
-        currentSoC = Math.min(currentSoC + socIncrease, 100);
-        
+        state.currentSoC = Math.min(state.currentSoC + socIncrease, 100);
+
         // Send comprehensive meter values to server including SOC
         const transaction = connector.transaction;
         if (transaction) {
@@ -224,78 +250,80 @@ async function main() {
             event.connectorId,
             transaction.id,
             currentMeterValue,
-            currentSoC,
+            state.currentSoC,
             powerWatts,
-            currentVoltage,
-            currentCurrent
+            state.currentVoltage,
+            state.currentCurrent
           );
-          
+
           // Display simulation: Update display with charging info
           const energyDelivered = connector.getEnergyConsumed();
           const chargingTime = Math.floor((Date.now() - transaction.startTime.getTime()) / 1000);
           const minutes = Math.floor(chargingTime / 60);
           const seconds = chargingTime % 60;
-          
+
           console.log('╔═══════════════════════════════════════════╗');
-          console.log('║   ⚡ DC FAST CHARGING IN PROGRESS         ║');
+          console.log(`║   ⚡ CHARGING - CONNECTOR ${event.connectorId}`.padEnd(44) + '║');
           console.log('║                                           ║');
-          console.log(`║   State of Charge: ${currentSoC.toFixed(1)}%`.padEnd(44) + '║');
+          console.log(`║   State of Charge: ${state.currentSoC.toFixed(1)}%`.padEnd(44) + '║');
           console.log(`║   Power: ${(powerWatts / 1000).toFixed(1)} kW`.padEnd(44) + '║');
-          console.log(`║   Voltage: ${currentVoltage.toFixed(0)} V DC`.padEnd(44) + '║');
-          console.log(`║   Current: ${currentCurrent.toFixed(1)} A`.padEnd(44) + '║');
+          console.log(`║   Voltage: ${state.currentVoltage.toFixed(0)} V DC`.padEnd(44) + '║');
+          console.log(`║   Current: ${state.currentCurrent.toFixed(1)} A`.padEnd(44) + '║');
           console.log('║                                           ║');
           console.log(`║   Energy Delivered: ${(energyDelivered / 1000).toFixed(2)} kWh`.padEnd(44) + '║');
           console.log(`║   Charging Time: ${minutes}m ${seconds}s`.padEnd(44) + '║');
           console.log('║                                           ║');
-          if (currentSoC >= 80) {
-            console.log('║   ⚠️  Power tapering (SOC > 80%)          ║');
+          if (state.currentSoC >= 80) {
+            console.log('║   Power tapering (SOC > 80%)              ║');
           }
           console.log('╚═══════════════════════════════════════════╝\n');
-          
+
           logger.info(
             {
-              soc: currentSoC.toFixed(1),
+              connectorId: event.connectorId,
+              soc: state.currentSoC.toFixed(1),
               power: (powerWatts / 1000).toFixed(1),
-              voltage: currentVoltage.toFixed(0),
-              current: currentCurrent.toFixed(1),
+              voltage: state.currentVoltage.toFixed(0),
+              current: state.currentCurrent.toFixed(1),
               energyDelivered: (energyDelivered / 1000).toFixed(2)
             },
-            `Meter values sent - SOC: ${currentSoC.toFixed(1)}%, Power: ${(powerWatts / 1000).toFixed(1)}kW`
+            `Connector ${event.connectorId} - SOC: ${state.currentSoC.toFixed(1)}%, Power: ${(powerWatts / 1000).toFixed(1)}kW`
           );
         }
       } else {
         // Transaction stopped, clear interval
-        if (chargingInterval) {
-          clearInterval(chargingInterval);
-          chargingInterval = null;
+        if (state.chargingInterval) {
+          clearInterval(state.chargingInterval);
+          state.chargingInterval = null;
         }
       }
     }, intervalSeconds * 1000);
   });
 
   chargePoint.on('transactionStopped', (event: any) => {
+    const state = getConnectorState(event.connectorId);
     logger.info(
-      { 
+      {
         connectorId: event.connectorId,
         transactionId: event.transactionId,
         meterStop: event.meterStop,
-        finalSoC: currentSoC
+        finalSoC: state.currentSoC
       },
-      `⏹ Transaction ${event.transactionId} stopped remotely (Final SOC: ${currentSoC.toFixed(1)}%)`
+      `⏹ Transaction ${event.transactionId} stopped on connector ${event.connectorId} (Final SOC: ${state.currentSoC.toFixed(1)}%)`
     );
-    remoteTransactionStopped = true;
+    state.remoteTransactionStopped = true;
 
     // Clear charging interval
-    if (chargingInterval) {
-      clearInterval(chargingInterval);
-      chargingInterval = null;
+    if (state.chargingInterval) {
+      clearInterval(state.chargingInterval);
+      state.chargingInterval = null;
     }
 
     // Display final summary
     console.log('\n╔═══════════════════════════════════════════╗');
-    console.log('║   ✓ CHARGING SESSION COMPLETE             ║');
+    console.log(`║   ✓ COMPLETE - CONNECTOR ${event.connectorId}`.padEnd(44) + '║');
     console.log('║                                           ║');
-    console.log(`║   Final State of Charge: ${currentSoC.toFixed(1)}%`.padEnd(44) + '║');
+    console.log(`║   Final State of Charge: ${state.currentSoC.toFixed(1)}%`.padEnd(44) + '║');
     console.log(`║   Total Energy Delivered: ${(event.meterStop / 1000).toFixed(2)} kWh`.padEnd(44) + '║');
     console.log('║                                           ║');
     console.log('║   Thank you for using DC Fast Charging!  ║');
@@ -331,74 +359,100 @@ async function main() {
     logger.info('✓ DC Fast Charger registered and ready');
     logger.info(`✓ Charger specifications: ${CHARGER_SPECS.maxPower / 1000}kW, ${CHARGER_SPECS.minVoltage}-${CHARGER_SPECS.maxVoltage}V DC, ${CHARGER_SPECS.maxCurrent}A max`);
 
-    // Step 2: Simulate vehicle being plugged in
-    logger.info('\nStep 3: Simulating vehicle connection (plug in)...');
-    logger.info(`   Initial battery SOC: ${currentSoC}%`);
-    logger.info(`   Battery capacity: ${batteryCapacity / 1000} kWh`);
-    await chargePoint.sendStatusNotification(connectorId, ChargePointStatus.Preparing);
-    logger.info('✓ Vehicle connected - Status: Preparing');
-    logger.info('💡 Waiting for server to send RemoteStartTransaction...\n');
+    // Step 2: Simulate vehicles being plugged in on BOTH connectors
+    logger.info('\nStep 3: Simulating vehicle connections (plug in both connectors)...');
+    logger.info(`   Battery capacity: ${batteryCapacity / 1000} kWh per vehicle`);
 
-    // Step 3: Wait for remote start transaction from server
-    // In a real scenario, the server would send this based on user authorization
-    // For this example, we wait indefinitely until the server sends the command
-    logger.info('⏳ Charge point is now waiting for remote commands from server...');
-    logger.info('   - Server should send RemoteStartTransaction to start charging');
-    logger.info('   - Server should send RemoteStopTransaction to stop charging\n');
+    // Send Preparing status for both connectors
+    for (let connectorId = 1; connectorId <= 2; connectorId++) {
+      const state = getConnectorState(connectorId);
+      logger.info(`   Connector ${connectorId} - Initial SOC: ${state.currentSoC}%`);
+      await chargePoint.sendStatusNotification(connectorId, ChargePointStatus.Preparing);
+    }
+    logger.info('✓ Both vehicles connected - Status: Preparing');
+    logger.info('Waiting for server to send RemoteStartTransaction for each connector...\n');
 
-    // Wait for remote start (with timeout for demo purposes)
+    // Step 3: Wait for remote start transaction from server on any connector
+    logger.info('Charge point is now waiting for remote commands from server...');
+    logger.info('   - Server should send RemoteStartTransaction to start charging on each connector');
+    logger.info('   - Server should send RemoteStopTransaction to stop charging on each connector\n');
+
+    // Helper to check if any connector has started
+    const anyConnectorStarted = () => {
+      for (const [, state] of connectorStates) {
+        if (state.remoteTransactionStarted) return true;
+      }
+      return false;
+    };
+
+    // Helper to check if all started connectors have stopped
+    const allStartedConnectorsStopped = () => {
+      for (const [, state] of connectorStates) {
+        if (state.remoteTransactionStarted && !state.remoteTransactionStopped) return false;
+      }
+      return anyConnectorStarted(); // At least one must have started
+    };
+
+    // Wait for at least one remote start (with timeout)
     const remoteStartTimeout = 300000; // 5 minutes timeout
     const startTime = Date.now();
-    
-    while (!remoteTransactionStarted && (Date.now() - startTime < remoteStartTimeout)) {
+
+    while (!anyConnectorStarted() && (Date.now() - startTime < remoteStartTimeout)) {
       await new Promise(resolve => setTimeout(resolve, 1000));
     }
 
-    if (!remoteTransactionStarted) {
-      logger.warn('⚠️  Timeout: No RemoteStartTransaction received from server');
+    if (!anyConnectorStarted()) {
+      logger.warn('Timeout: No RemoteStartTransaction received from server');
       logger.info('   Cleaning up and disconnecting...');
-      await chargePoint.sendStatusNotification(connectorId, ChargePointStatus.Available);
+      for (let connectorId = 1; connectorId <= 2; connectorId++) {
+        await chargePoint.sendStatusNotification(connectorId, ChargePointStatus.Available);
+      }
       chargePoint.disconnect();
       return;
     }
 
-    logger.info('✓ Remote transaction started by server');
-    logger.info('⏳ Charging in progress... Waiting for RemoteStopTransaction...\n');
+    logger.info('✓ At least one remote transaction started by server');
+    logger.info('Charging in progress... Waiting for RemoteStopTransaction...\n');
 
-    // Step 4: Wait for remote stop transaction from server
-    // The charging loop is handled by the interval in the transactionStarted event
+    // Step 4: Wait for all started transactions to stop
     const remoteStopTimeout = 1200000; // 20 minutes timeout
     const stopStartTime = Date.now();
-    
-    while (!remoteTransactionStopped && (Date.now() - stopStartTime < remoteStopTimeout)) {
+
+    while (!allStartedConnectorsStopped() && (Date.now() - stopStartTime < remoteStopTimeout)) {
       await new Promise(resolve => setTimeout(resolve, 1000));
     }
 
-    if (!remoteTransactionStopped) {
-      logger.warn('⚠️  Timeout: No RemoteStopTransaction received from server');
-      logger.info('   Stopping transaction locally...');
-      await chargePoint.stopTransaction(connectorId, 'Other');
+    // Stop any remaining transactions that timed out
+    for (let connectorId = 1; connectorId <= 2; connectorId++) {
+      const state = getConnectorState(connectorId);
+      if (state.remoteTransactionStarted && !state.remoteTransactionStopped) {
+        logger.warn(`Timeout: No RemoteStopTransaction received for connector ${connectorId}`);
+        logger.info(`   Stopping transaction on connector ${connectorId} locally...`);
+        await chargePoint.stopTransaction(connectorId, 'Other');
+      }
     }
 
-    logger.info('✓ Remote transaction stopped by server');
+    logger.info('✓ All transactions completed');
 
     // Step 5: Return to available and wait a bit
     await new Promise(resolve => setTimeout(resolve, 3000));
-    
+
     logger.info('\n✓ Session completed successfully');
     logger.info('   Disconnecting from OCPP server...');
-    
+
     // Cleanup and disconnect
     chargePoint.disconnect();
 
   } catch (error) {
     logger.error({ error }, 'Session failed');
-    
-    // Cleanup
-    if (chargingInterval) {
-      clearInterval(chargingInterval);
+
+    // Cleanup all charging intervals
+    for (const [, state] of connectorStates) {
+      if (state.chargingInterval) {
+        clearInterval(state.chargingInterval);
+      }
     }
-    
+
     chargePoint.disconnect();
     process.exit(1);
   }
